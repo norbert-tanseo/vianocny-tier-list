@@ -648,6 +648,18 @@ async function authRequest(path, options = {}) {
   return data;
 }
 
+function acceptLogin(data) {
+  authUser = data.user;
+  votedByUser = new Set(data.votedCategories || []);
+  updateAccountUI();
+  if (authDialog.open) authDialog.close();
+  if (pendingBuilderCategory) {
+    const category = pendingBuilderCategory;
+    pendingBuilderCategory = null;
+    goToBuilder(category);
+  }
+}
+
 document.querySelector('#accountTrigger').addEventListener('click', openAuth);
 document.querySelector('#authClose').addEventListener('click', () => authDialog.close());
 authDialog.addEventListener('close', () => setDialogLock(false));
@@ -686,11 +698,7 @@ document.querySelector('#codeForm').addEventListener('submit', async (event) => 
   authStatus.textContent = '';
   try {
     const data = await authRequest('/api/auth/verify', { method: 'POST', body: JSON.stringify({ email: authEmail.value, code: authCode.value }) });
-    authUser = data.user;
-    votedByUser = new Set(data.votedCategories || []);
-    updateAccountUI();
-    authDialog.close();
-    if (pendingBuilderCategory) { const category = pendingBuilderCategory; pendingBuilderCategory = null; goToBuilder(category); }
+    acceptLogin(data);
   } catch (error) { authStatus.textContent = error.message; }
   finally { button.disabled = false; button.textContent = 'Prihlásiť sa'; }
 });
@@ -719,16 +727,34 @@ const loginLink = new URL(location.href);
 const loginParams = new URLSearchParams(loginLink.hash.slice(1));
 const linkCode = loginParams.get('login_code');
 const linkEmail = loginParams.get('login_email');
-if (linkCode && linkEmail) {
+const hasLoginLink = Boolean(linkCode && linkEmail);
+if (hasLoginLink) {
   const continueCategory = loginParams.get('continue');
   if (CATEGORIES.some((category) => category.id === continueCategory)) pendingBuilderCategory = continueCategory;
   history.replaceState(null, '', loginLink.pathname + loginLink.search);
-  authEmail.value = linkEmail;
-  authCode.value = linkCode;
-  openAuth();
-  document.querySelector('#emailForm').hidden = true;
-  document.querySelector('#codeForm').hidden = false;
-  document.querySelector('#codeForm').requestSubmit();
+}
+
+async function handleLoginLink() {
+  if (authUser?.email === linkEmail.trim().toLowerCase()) {
+    if (pendingBuilderCategory) {
+      const category = pendingBuilderCategory;
+      pendingBuilderCategory = null;
+      goToBuilder(category);
+    }
+    return;
+  }
+  try {
+    const data = await authRequest('/api/auth/verify', { method: 'POST', body: JSON.stringify({ email: linkEmail, code: linkCode }) });
+    acceptLogin(data);
+  } catch (error) {
+    openAuth();
+    authEmail.value = linkEmail;
+    authCode.value = linkCode;
+    document.querySelector('#emailForm').hidden = true;
+    document.querySelector('#codeForm').hidden = false;
+    document.querySelector('#authTitle').textContent = 'Skontroluj kód';
+    authStatus.textContent = error.message;
+  }
 }
 
 els.search.addEventListener('input', renderBoard);
@@ -812,7 +838,8 @@ renderPreview();
 setViewMode('overview');
 initSnowfall();
 loadResults();
-loadSession();
+const initialSession = loadSession();
 scheduleTrivia(TRIVIA_INITIAL_DELAY);
-window.setTimeout(openTour, 520);
+if (hasLoginLink) initialSession.then(handleLoginLink);
+else window.setTimeout(openTour, 520);
 

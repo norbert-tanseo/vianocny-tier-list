@@ -20,6 +20,10 @@ test('email action keeps the code in a URL fragment', () => {
   assert.match(html, /tierlist\.sk\/#login_code=123456/);
   assert.match(html, /continue=animaky/);
   assert.match(html, /<meta name="viewport"/);
+  assert.match(html, /Tvoj kód na prihlásenie/);
+  assert.match(html, /Skopíruj kód alebo/);
+  assert.match(html, />Klikni sem<\/a>/);
+  assert.doesNotMatch(html, /Tvoje miesto pri/);
 });
 
 test('Gmail API sends the composed message with a send-only access token', async () => {

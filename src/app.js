@@ -232,7 +232,7 @@ function tourSteps() {
     { selector: '.category-tabs', title: 'Vyber kategóriu', text: 'Začni kategóriou, ktorú chceš zoradiť. Každá má vlastný zoznam titulov.' },
     { selector: '.library-panel', title: 'Vyber titul', text: mobile ? 'Na mobile ťukni na plagát, ktorý chceš zaradiť.' : 'Na počítači chyť plagát a potiahni ho do vybraného tieru.' },
     { selector: '.tier-panel', title: 'Priraď mu tier', text: mobile ? 'Potom ťukni na S až D. Titul sa presunie a môžeš pokračovať ďalším.' : 'Potiahni plagát do S až D. S je povinná vianočná jazda, D je titul, ktorý nechceš znova vidieť.' },
-    { selector: '.submit-row', title: 'Ulož svoj výber', text: 'Keď má každý titul svoje miesto, ulož tierlist. Každú kategóriu môžeš hodnotiť raz.' },
+    { selector: '.submit-row', title: 'Pošli svoj hlas', text: 'Keď má každý titul svoje miesto, hlasuj. Každú kategóriu môžeš hodnotiť raz.' },
   ];
 }
 function markTourSeen() {
@@ -512,7 +512,7 @@ function renderBoard() {
   els.hint.classList.toggle('is-active', Boolean(selectedFilmId || boardNotice));
   els.board.classList.toggle('is-placing', Boolean(selectedFilmId));
   els.submit.disabled = remaining > 0 || categoryIsVoted;
-  els.submit.textContent = categoryIsVoted ? 'Hlas už odoslaný' : 'Uložiť tierlist';
+  els.submit.textContent = categoryIsVoted ? 'Hlas už odoslaný' : 'Hlasovať';
 }
 
 function aggregateForFilm(filmId) {
@@ -607,6 +607,12 @@ const authDialog = document.querySelector('#authDialog');
 const authStatus = document.querySelector('#authStatus');
 const authEmail = document.querySelector('#authEmail');
 const authCode = document.querySelector('#authCode');
+let profileSuccessTimer;
+
+function setAuthStatus(message = '', kind = 'error') {
+  authStatus.textContent = message;
+  authStatus.classList.toggle('is-success', Boolean(message) && kind === 'success');
+}
 
 function updateAccountUI() {
   const trigger = document.querySelector('#accountTrigger');
@@ -639,7 +645,7 @@ function applyBallots(data) {
 
 function openAuth() {
   updateAccountUI();
-  authStatus.textContent = '';
+  setAuthStatus();
   if (!authDialog.open) authDialog.showModal();
   setDialogLock(true);
   window.setTimeout(() => (authUser ? document.querySelector('#profileName') : authEmail).focus(), 50);
@@ -683,7 +689,7 @@ document.querySelector('#emailForm').addEventListener('submit', async (event) =>
   const button = event.currentTarget.querySelector('[type="submit"]');
   button.disabled = true;
   button.textContent = 'Posielam…';
-  authStatus.textContent = '';
+  setAuthStatus();
   try {
     await authRequest('/api/auth/request', { method: 'POST', body: JSON.stringify({ email: authEmail.value, category: pendingBuilderCategory }) });
     document.querySelector('#emailForm').hidden = true;
@@ -691,42 +697,48 @@ document.querySelector('#emailForm').addEventListener('submit', async (event) =>
     document.querySelector('#authTitle').textContent = 'Pozri svoj e-mail';
     document.querySelector('#authCopy').textContent = `Kód sme poslali na ${authEmail.value.trim()}. Platí 10 minút.`;
     authCode.focus();
-  } catch (error) { authStatus.textContent = error.message; }
+  } catch (error) { setAuthStatus(error.message); }
   finally { button.disabled = false; button.textContent = 'Poslať kód'; }
 });
 document.querySelector('#changeEmail').addEventListener('click', () => {
   document.querySelector('#emailForm').hidden = false;
   document.querySelector('#codeForm').hidden = true;
   document.querySelector('#authTitle').textContent = 'Prihlás sa e-mailom';
-  authStatus.textContent = '';
+  setAuthStatus();
   authEmail.focus();
 });
 document.querySelector('#pasteCode').addEventListener('click', async () => {
   try { authCode.value = (await navigator.clipboard.readText()).replace(/\D/g, '').slice(0, 6); authCode.focus(); }
-  catch { authStatus.textContent = 'Vloženie nie je povolené. Podrž pole a vlož kód ručne.'; }
+  catch { setAuthStatus('Vloženie nie je povolené. Podrž pole a vlož kód ručne.'); }
 });
 document.querySelector('#codeForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = event.currentTarget.querySelector('[type="submit"]');
   button.disabled = true;
   button.textContent = 'Overujem…';
-  authStatus.textContent = '';
+  setAuthStatus();
   try {
     const data = await authRequest('/api/auth/verify', { method: 'POST', body: JSON.stringify({ email: authEmail.value, code: authCode.value }) });
     acceptLogin(data);
-  } catch (error) { authStatus.textContent = error.message; }
+  } catch (error) { setAuthStatus(error.message); }
   finally { button.disabled = false; button.textContent = 'Prihlásiť sa'; }
 });
 document.querySelector('#profileForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = event.currentTarget.querySelector('[type="submit"]');
   button.disabled = true;
-  authStatus.textContent = '';
+  window.clearTimeout(profileSuccessTimer);
+  button.classList.remove('is-success');
+  button.textContent = 'Ukladám…';
+  setAuthStatus();
   try {
     const data = await authRequest('/api/auth/session', { method: 'PATCH', body: JSON.stringify({ name: document.querySelector('#profileName').value }) });
     authUser = data.user;
-    authStatus.textContent = 'Meno je uložené.';
-  } catch (error) { authStatus.textContent = error.message; }
+    setAuthStatus('Meno je uložené', 'success');
+    button.classList.add('is-success');
+    button.textContent = 'Uložené ✓';
+    profileSuccessTimer = window.setTimeout(() => { button.classList.remove('is-success'); button.textContent = 'Uložiť meno'; }, 2200);
+  } catch (error) { setAuthStatus(error.message); button.textContent = 'Uložiť meno'; }
   finally { button.disabled = false; }
 });
 document.querySelector('#logoutButton').addEventListener('click', async () => {
@@ -769,7 +781,7 @@ async function handleLoginLink() {
     document.querySelector('#emailForm').hidden = true;
     document.querySelector('#codeForm').hidden = false;
     document.querySelector('#authTitle').textContent = 'Skontroluj kód';
-    authStatus.textContent = error.message;
+    setAuthStatus(error.message);
   }
 }
 
@@ -796,7 +808,7 @@ document.querySelector('#submitButton').addEventListener('click', async () => {
   if (hasVotedCategory(activeCategoryId)) return;
   const submit = els.submit;
   submit.disabled = true;
-  submit.textContent = 'Odosielam…';
+  submit.textContent = 'Hlasujem…';
   try {
     const response = await fetch('/api/votes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ categoryId: activeCategoryId, rankings: rankings() }) });
     if (!response.ok) {
@@ -827,7 +839,7 @@ document.querySelector('#submitButton').addEventListener('click', async () => {
           setViewMode('overview');
         }
       }, 220);
-    }, 950);
+    }, 1450);
   } catch (error) {
     boardNotice = error.message || 'Nepodarilo sa uložiť. Skús znova.';
     renderBoard();

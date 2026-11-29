@@ -21,6 +21,8 @@ test('email action keeps the code in a URL fragment', () => {
   assert.match(html, /continue=animaky/);
   assert.match(html, /<meta name="viewport"/);
   assert.match(html, /Tvoj kód na prihlásenie/);
+  assert.match(html, /tierlist\.sk\/favicon-camera\.png/);
+  assert.match(html, /Vianočný tier list/);
   assert.match(html, /Skopíruj kód alebo/);
   assert.match(html, />Klikni sem<\/a>/);
   assert.doesNotMatch(html, /Tvoje miesto pri/);

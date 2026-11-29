@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { codeDigest, normalizeEmail } from '../lib/user-auth.js';
+import { codeDigest, normalizeEmail, userBallots } from '../lib/user-auth.js';
 import { emailMarkup, sendLoginEmail } from '../lib/login-email.js';
 
 test('email identity collapses Gmail aliases and rejects header injection', () => {
@@ -13,6 +13,24 @@ test('one-time code digest changes with email and salt', async () => {
   const expected = await codeDigest('a@example.com', '123456', 'salt-a');
   assert.notEqual(expected, await codeDigest('a@example.com', '123456', 'salt-b'));
   assert.notEqual(expected, await codeDigest('b@example.com', '123456', 'salt-a'));
+});
+
+test('saved ballots return each film tier for the signed-in user', async () => {
+  const db = { prepare(sql) {
+    assert.match(sql, /WHERE uv\.user_id = \?/);
+    return { bind(userId) {
+      assert.equal(userId, 'user-1');
+      return { all: async () => ({ results: [
+        { category_id: 'animaky', film_id: 'klaus', tier: 'S' },
+        { category_id: 'animaky', film_id: 'grinch', tier: 'B' },
+        { category_id: 'americke', film_id: 'home-alone', tier: 'A' },
+      ] }) };
+    } };
+  } };
+  assert.deepEqual(await userBallots(db, 'user-1'), {
+    votedCategories: ['animaky', 'americke'],
+    myRankings: { animaky: { klaus: 'S', grinch: 'B' }, americke: { 'home-alone': 'A' } },
+  });
 });
 
 test('email action keeps the code in a URL fragment', () => {

@@ -437,7 +437,7 @@ function initSnowfall() {
 }
 
 function renderTabs() {
-  els.tabs.innerHTML = CATEGORIES.map((category) => `<button class="category-tab category-tab--${category.id} ${category.id === activeCategoryId ? 'is-active' : ''} ${hasVotedCategory(category.id) ? 'is-voted' : ''}" type="button" data-category="${category.id}" aria-label="${category.label}${hasVotedCategory(category.id) ? ', už odhlasované' : ''}"><strong><span class="category-name category-name--${category.id}">${categoryDisplayMarkup(category)}</span><span class="category-check" aria-hidden="true">${hasVotedCategory(category.id) ? '✓' : ''}</span></strong><small>${categoryCountLabel(category.id)}</small></button>`).join('');
+  els.tabs.innerHTML = CATEGORIES.map((category) => `<button class="category-tab category-tab--${category.id} ${category.id === activeCategoryId ? 'is-active' : ''} ${hasVotedCategory(category.id) ? 'is-voted' : ''}" type="button" data-category="${category.id}" aria-label="${category.label}${hasVotedCategory(category.id) ? ', už odhlasované' : ''}"><strong><span class="category-name category-name--${category.id}">${categoryDisplayMarkup(category)}</span><span class="category-check" aria-hidden="true">${hasVotedCategory(category.id) ? '✓' : ''}</span></strong><small>${hasVotedCategory(category.id) ? 'Tvoj hlas je uložený' : categoryCountLabel(category.id)}</small></button>`).join('');
   els.tabs.querySelectorAll('.category-tab').forEach((tab) => tab.addEventListener('click', () => switchCategory(tab.dataset.category)));
 }
 
@@ -453,6 +453,7 @@ function createFilmCard(film) {
   card.addEventListener('dragstart', (event) => { event.dataTransfer.setData('text/plain', film.id); card.classList.add('is-selected'); });
   card.addEventListener('dragend', () => card.classList.remove('is-selected'));
   card.querySelector('.film-card-main').addEventListener('click', () => {
+    if (hasVotedCategory(activeCategoryId)) return;
     boardNotice = '';
     selectedFilmId = selectedFilmId === film.id ? null : film.id;
     renderBoard();
@@ -460,6 +461,7 @@ function createFilmCard(film) {
   card.querySelector('.film-info-button').addEventListener('click', (event) => { event.stopPropagation(); openFilmDetail(film, event.currentTarget); });
   card.querySelector('.film-remove-button').addEventListener('click', (event) => {
     event.stopPropagation();
+    if (hasVotedCategory(activeCategoryId)) return;
     rankings()[film.id] = null;
     if (selectedFilmId === film.id) selectedFilmId = null;
     boardNotice = '';
@@ -474,7 +476,7 @@ function getFilmCard(film) {
 }
 
 function moveFilm(filmId, tier) {
-  if (!filmById[filmId] || filmById[filmId].category !== activeCategoryId) return;
+  if (hasVotedCategory(activeCategoryId) || !filmById[filmId] || filmById[filmId].category !== activeCategoryId) return;
   boardNotice = '';
   rankings()[filmId] = tier;
   selectedFilmId = null;
@@ -483,6 +485,9 @@ function moveFilm(filmId, tier) {
 
 function renderBoard() {
   const categoryFilms = filmsInCategory(activeCategoryId);
+  const categoryIsVoted = hasVotedCategory(activeCategoryId);
+  document.querySelector('.builder-section').classList.toggle('is-voted', categoryIsVoted);
+  document.querySelector('#votedBanner').hidden = !categoryIsVoted;
   const query = els.search.value.trim().toLowerCase();
   els.title.className = `category-title category-title--${activeCategoryId}`;
   els.title.innerHTML = categoryDisplayMarkup(CATEGORIES.find((category) => category.id === activeCategoryId));
@@ -498,12 +503,11 @@ function renderBoard() {
   });
 
   document.querySelectorAll('.film-card').forEach((card) => {
-    card.draggable = !isTouchLayout();
+    card.draggable = !categoryIsVoted && !isTouchLayout();
     card.classList.toggle('is-selected', card.dataset.filmId === selectedFilmId);
   });
   const remaining = categoryFilms.filter((film) => !rankings()[film.id]).length;
   const ranked = categoryFilms.length - remaining;
-  const categoryIsVoted = hasVotedCategory(activeCategoryId);
   els.hint.textContent = boardNotice || (categoryIsVoted ? 'V tejto kategórii už máš hlas uložený' : selectedFilmId ? 'Ťukni kdekoľvek v tiere S–D' : `${ranked} z ${categoryFilms.length} zoradených`);
   els.hint.classList.toggle('is-active', Boolean(selectedFilmId || boardNotice));
   els.board.classList.toggle('is-placing', Boolean(selectedFilmId));
@@ -543,7 +547,7 @@ function renderPreview() {
   renderHeroStats();
   els.voteTotal.textContent = `${totalSubmissions} ${totalSubmissions === 1 ? 'hodnotenie' : 'hodnotení'} celkom`;
   els.preview.innerHTML = CATEGORIES.map((category) => `<article class="preview-card preview-card--${category.id}">
-    <div class="preview-card-head"><div><h3 class="category-title category-title--${category.id}">${categoryDisplayMarkup(category)}</h3><small class="category-votes">${categoryVoteLabel(category.id)}</small></div><button class="jump-button" type="button" data-jump="${category.id}">Zoraď</button></div>
+    <div class="preview-card-head"><div><h3 class="category-title category-title--${category.id}">${categoryDisplayMarkup(category)}</h3><small class="category-votes">${categoryVoteLabel(category.id)}${hasVotedCategory(category.id) ? ' · Tvoj hlas je uložený' : ''}</small></div><button class="jump-button" type="button" data-jump="${category.id}">${hasVotedCategory(category.id) ? 'Tvoj tierlist' : 'Zoraď'}</button></div>
     ${[previewFilms(category.id, 3), previewFilms(category.id, 6).slice(3)].map((items, rowIndex) => items.length ? `<div class="top-three ${rowIndex ? 'top-three--more' : ''}">${items.map((item, index) => `<button class="top-three-row" type="button" data-jump="${category.id}"><img data-film-id="${item.film.id}" src="${item.film.image}" alt="${item.film.title} — náhľad" /><span class="top-three-title"><span class="place">${rowIndex ? index + 4 : index + 1}</span><span class="top-three-copy"><strong>${item.film.title}</strong><small>${item.film.year}</small></span></span><span class="top-three-score">${item.score === null ? '—' : item.score.toFixed(1)}</span></button>`).join('')}</div>` : '').join('')}
   </article>`).join('');
   els.preview.querySelectorAll('[data-jump]').forEach((button) => button.addEventListener('click', () => goToBuilder(button.dataset.jump)));
@@ -622,6 +626,17 @@ function updateAccountUI() {
   renderPreview();
 }
 
+function applyBallots(data) {
+  votedByUser = new Set(data.votedCategories || []);
+  for (const category of CATEGORIES) {
+    if (!votedByUser.has(category.id)) continue;
+    const saved = data.myRankings?.[category.id] || {};
+    rankingsByCategory[category.id] = Object.fromEntries(filmsInCategory(category.id)
+      .filter((film) => ['S', 'A', 'B', 'C', 'D'].includes(saved[film.id]))
+      .map((film) => [film.id, saved[film.id]]));
+  }
+}
+
 function openAuth() {
   updateAccountUI();
   authStatus.textContent = '';
@@ -636,7 +651,7 @@ async function loadSession() {
     if (!response.ok) return;
     const data = await response.json();
     authUser = data.user || null;
-    votedByUser = new Set(data.votedCategories || []);
+    applyBallots(data);
     if (!authDialog.open || authUser) updateAccountUI();
   } catch { /* Session can be retried on login. */ }
 }
@@ -650,7 +665,7 @@ async function authRequest(path, options = {}) {
 
 function acceptLogin(data) {
   authUser = data.user;
-  votedByUser = new Set(data.votedCategories || []);
+  applyBallots(data);
   updateAccountUI();
   if (authDialog.open) authDialog.close();
   if (pendingBuilderCategory) {
@@ -718,6 +733,7 @@ document.querySelector('#logoutButton').addEventListener('click', async () => {
   await authRequest('/api/auth/session', { method: 'DELETE' }).catch(() => {});
   authUser = null;
   votedByUser = new Set();
+  for (const category of CATEGORIES) rankingsByCategory[category.id] = {};
   authDialog.close();
   setViewMode('overview');
   updateAccountUI();
@@ -759,7 +775,7 @@ async function handleLoginLink() {
 
 els.search.addEventListener('input', renderBoard);
 document.querySelectorAll('.tier-dropzone').forEach((zone) => {
-  zone.addEventListener('dragover', (event) => { event.preventDefault(); zone.classList.add('is-over'); });
+  zone.addEventListener('dragover', (event) => { if (hasVotedCategory(activeCategoryId)) return; event.preventDefault(); zone.classList.add('is-over'); });
   zone.addEventListener('dragleave', () => zone.classList.remove('is-over'));
   zone.addEventListener('drop', (event) => { event.preventDefault(); zone.classList.remove('is-over'); moveFilm(event.dataTransfer.getData('text/plain'), zone.dataset.tier); });
 });

@@ -1,4 +1,4 @@
-import { codeDigest, cookie, currentUser, digest, ensureAuthTables, equalHex, json, normalizeEmail, randomToken, sameOrigin, votedCategoryIds } from '../../../lib/user-auth.js';
+import { codeDigest, cookie, digest, ensureAuthTables, equalHex, json, normalizeEmail, randomToken, sameOrigin, userBallots } from '../../../lib/user-auth.js';
 
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'Neplatný pôvod požiadavky.' }, 403);
@@ -23,5 +23,5 @@ export async function onRequestPost({ request, env }) {
   const user = await env.DB.prepare('SELECT id, email, display_name FROM users WHERE email = ?').bind(email).first();
   const token = randomToken();
   await env.DB.prepare('INSERT INTO user_sessions(token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await digest(token), user.id, now + 30 * 86400).run();
-  return json({ user: { email: user.email, name: user.display_name }, votedCategories: await votedCategoryIds(env.DB, user.id) }, 200, { 'set-cookie': cookie(request, token) });
+  return json({ user: { email: user.email, name: user.display_name }, ...(await userBallots(env.DB, user.id)) }, 200, { 'set-cookie': cookie(request, token) });
 }

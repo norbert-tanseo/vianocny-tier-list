@@ -140,6 +140,18 @@ h3 { margin: 0; font-size: 21px; letter-spacing: -.025em; }
 .top-three-row .top-three-score { position: absolute; z-index: 2; top: 9px; right: 9px; color: #fff; font-size: 11px; text-shadow: 0 1px 7px rgba(0,0,0,.8); }
 
 .builder-topline { margin-top: 24px; }
+.voted-banner { display: flex; align-items: center; gap: 13px; margin: 3px 0 18px; padding: 15px 17px; border: 1px solid rgba(139,207,158,.46); border-radius: 11px; background: linear-gradient(110deg, rgba(44,98,68,.68), rgba(24,58,43,.76)); color: var(--ink); }
+.voted-banner[hidden] { display: none; }
+.voted-banner-mark { display: grid; flex: 0 0 29px; place-items: center; width: 29px; height: 29px; border-radius: 50%; background: #a9d7a8; color: #123526; font-size: 17px; font-weight: 900; }
+.voted-banner strong, .voted-banner div span { display: block; }
+.voted-banner strong { font-size: 15px; line-height: 1.3; }
+.voted-banner div span { margin-top: 3px; color: #c0d6c6; font-size: 12px; }
+.builder-section.is-voted .builder-workspace { display: block; }
+.builder-section.is-voted .tier-panel { position: static; }
+.builder-section.is-voted .library-panel, .builder-section.is-voted .rules-note, .builder-section.is-voted .submit-row, .builder-section.is-voted .reset-button, .builder-section.is-voted .film-remove-button { display: none; }
+.builder-section.is-voted .film-card { cursor: default; }
+.builder-section.is-voted .tier-dropzone .film-card { width: 104px; }
+.builder-section.is-voted .tier-dropzone .film-card img { height: auto; }
 .rules-note { display: flex; align-items: center; gap: 9px; margin: 0 0 13px; color: var(--muted); font-size: 11px; }
 .rules-note span { color: var(--gold); font-weight: 800; text-transform: uppercase; letter-spacing: .12em; }
 .rules-note strong { color: var(--ink); font-weight: 700; }
@@ -333,6 +345,7 @@ h3 { margin: 0; font-size: 21px; letter-spacing: -.025em; }
   .search-box { width: 100%; }
   .tier-dropzone { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); align-items: start; gap: 8px; padding: 8px; }
   .tier-dropzone .film-card { width: 100%; min-width: 0; }
+  .builder-section.is-voted .tier-dropzone .film-card { width: 100%; }
   .tier-dropzone .film-card img { height: auto; aspect-ratio: 2 / 3; }
   .tier-dropzone .card-meta { padding: 3px; }
   .tier-dropzone .film-card strong { display: -webkit-box; overflow: hidden; font-size: 10px; line-height: 1.04; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

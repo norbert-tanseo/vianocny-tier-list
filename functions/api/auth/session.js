@@ -1,12 +1,12 @@
-import { cookie, currentUser, digest, ensureAuthTables, json, sameOrigin, votedCategoryIds } from '../../../lib/user-auth.js';
+import { cookie, currentUser, digest, ensureAuthTables, json, sameOrigin, userBallots } from '../../../lib/user-auth.js';
 
 export async function onRequestGet({ request, env }) {
-  if (!env.DB) return json({ user: null, votedCategories: [] });
+  if (!env.DB) return json({ user: null, votedCategories: [], myRankings: {} });
   await ensureAuthTables(env.DB);
   await env.DB.prepare('DELETE FROM user_sessions WHERE expires_at < ?').bind(Math.floor(Date.now() / 1000)).run();
   const user = await currentUser(request, env.DB);
-  if (!user) return json({ user: null, votedCategories: [] });
-  return json({ user: { email: user.email, name: user.display_name }, votedCategories: await votedCategoryIds(env.DB, user.id) });
+  if (!user) return json({ user: null, votedCategories: [], myRankings: {} });
+  return json({ user: { email: user.email, name: user.display_name }, ...(await userBallots(env.DB, user.id)) });
 }
 
 export async function onRequestPatch({ request, env }) {
